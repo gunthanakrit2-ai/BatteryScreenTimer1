@@ -8,9 +8,9 @@
 
     <application
         android:allowBackup="true"
-        android:label="จับเวลาหน้าจอ &amp; แบต"
+        android:label="จับเวลาหน้าจอ"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AppCompat.DayNight .NoActionBar
+        android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
         <activity
             android:name=".MainActivity"
