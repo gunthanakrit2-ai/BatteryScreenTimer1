@@ -10,7 +10,7 @@
         android:allowBackup="true"
         android:label="จับเวลาหน้าจอ &amp; แบต"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+        android:theme="@style/Theme.AppCompat.DayNight .NoActionBar
 
         <activity
             android:name=".MainActivity"
