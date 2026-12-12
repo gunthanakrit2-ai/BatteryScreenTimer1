@@ -1,8 +1,6 @@
 package com.example.batteryscreentimer;
 
 import android.Manifest;
-import android.content.BroadcastReceiver;
-import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -27,7 +25,7 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     private TextView tvTimer, tvBatteryUsed, tvCurrentBattery, tvStatus;
-    private Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
 
     private final Runnable updateUiRunnable = new Runnable() {
@@ -43,7 +41,6 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("ScreenTimerPrefs", MODE_PRIVATE);
 
-        // สร้างหน้าตาแอปพลิเคชันแบบไม่ต้องพึ่งไฟล์ XML เพิ่ม
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
@@ -110,7 +107,6 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(root);
 
-        // ขออนุญาตแจ้งเตือนสำหรับ Android 13 ขึ้นไป (รวม Android 17)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -118,10 +114,16 @@ public class MainActivity extends AppCompatActivity {
                         new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
             }
         }
+    }
 
-        // เริ่มบริการนับเวลาเบื้องหลัง
-        Intent serviceIntent = new Intent(this, TimerService.class);
-        ContextCompat.startForegroundService(this, serviceIntent);
+    private void startTimerServiceSafely() {
+        try {
+            Intent serviceIntent = new Intent(this, TimerService.class);
+            ContextCompat.startForegroundService(this, serviceIntent);
+            tvStatus.setText("สถานะ: กำลังทำงานเบื้องหลัง");
+        } catch (Exception e) {
+            tvStatus.setText("สถานะ: รอสิทธิ์บริการเบื้องหลัง");
+        }
     }
 
     private int getBatteryLevel() {
@@ -130,7 +132,9 @@ public class MainActivity extends AppCompatActivity {
         if (batteryStatus != null) {
             int level = batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
             int scale = batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-            return (int) ((level / (float) scale) * 100);
+            if (level >= 0 && scale > 0) {
+                return (int) ((level / (float) scale) * 100);
+            }
         }
         return 100;
     }
@@ -142,7 +146,7 @@ public class MainActivity extends AppCompatActivity {
 
         long totalMs = accumulated;
         if (isScreenOn) {
-            totalMs += (SystemClock.elapsedRealtime() - lastOn);
+            totalMs += Math.max(0L, SystemClock.elapsedRealtime() - lastOn);
         }
 
         long totalSeconds = totalMs / 1000;
@@ -153,11 +157,10 @@ public class MainActivity extends AppCompatActivity {
         tvTimer.setText(String.format(Locale.getDefault(), "%02d ชม. %02d นาที %02d วิ", hours, minutes, seconds));
 
         int currentBat = getBatteryLevel();
-        int startBat = prefs.getInt("start_battery", currentBat);
         if (!prefs.contains("start_battery")) {
             prefs.edit().putInt("start_battery", currentBat).apply();
-            startBat = currentBat;
         }
+        int startBat = prefs.getInt("start_battery", currentBat);
 
         int usedBat = Math.max(0, startBat - currentBat);
         tvBatteryUsed.setText("ใช้แบตเตอรี่ไป: " + usedBat + "%");
@@ -167,6 +170,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        startTimerServiceSafely();
         uiHandler.post(updateUiRunnable);
     }
 
